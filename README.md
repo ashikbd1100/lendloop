@@ -11,7 +11,16 @@ Neighbors list tools, ask to borrow them for a date range, and get reminded when
 You need Node 22, Docker, and a free Clerk account. Convex runs on your machine and needs no account.
 
 1. **Install:** `npm install`
-2. **Clerk:** create an application and activate the [Convex integration](https://dashboard.clerk.com/apps/setup/convex). The session token must carry the `email` claim (and `given_name` or `name` for the first name). Without `email`, the app stops with "Your account needs an email address."
+2. **Clerk:** create an application and activate the [Convex integration](https://dashboard.clerk.com/apps/setup/convex). Then open **Sessions**, **Customize session token**, and add these claims, because Clerk leaves them out by default:
+
+   ```json
+   {
+     "email": "{{user.primary_email_address}}",
+     "given_name": "{{user.first_name}}"
+   }
+   ```
+
+   Without `email`, the app stops with "Your account needs an email address."
 3. **App settings:** `cp .env.example .env.local`, then add the two Clerk keys.
 4. **n8n settings:** `cp n8n/.env.example n8n/.env`. Fill both secrets with `openssl rand -hex 32` and set `CONVEX_SITE_URL=http://host.docker.internal:3211`.
 5. **Convex settings:** `npx convex dev` starts the backend. Set these four values with `npx convex env set NAME`:

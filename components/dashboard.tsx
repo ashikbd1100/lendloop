@@ -1,6 +1,6 @@
 "use client";
 
-import { UserButton } from "@clerk/nextjs";
+import { SignOutButton, UserButton } from "@clerk/nextjs";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { ConvexError } from "convex/values";
@@ -20,8 +20,10 @@ const errorText = (e: unknown) =>
   e instanceof ConvexError ? String(e.data) : "Something went wrong. Please try again.";
 
 function ago(ms: number) {
-  const hours = Math.floor((Date.now() - ms) / 3_600_000);
-  if (hours < 1) return "just now";
+  const minutes = Math.floor((Date.now() - ms) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
   const [n, unit] = hours < 24 ? [hours, "hour"] : [Math.floor(hours / 24), "day"];
   return `${n} ${unit}${n === 1 ? "" : "s"} ago`;
 }
@@ -62,6 +64,7 @@ export function Dashboard() {
   return (
     <main className="mx-auto max-w-4xl px-4 py-20">
       <p role={failed ? "alert" : "status"} className="card">{failed ?? "Opening your board…"}</p>
+      {failed && <div className="mt-4"><SignOutButton><button className="btn-quiet">Sign out</button></SignOutButton></div>}
     </main>
   );
 }
