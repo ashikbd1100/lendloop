@@ -1,0 +1,96 @@
+{
+  "id": "lendloopErrors01",
+  "name": "LendLoop: workflow errors",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "when-a-workflow-fails",
+      "name": "When a workflow fails",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const { createHmac } = require('crypto');\n\n// Signs `${timestamp}.${body}`. Convex checks this before it reads the body.\nconst sign = (data) => {\n  const body = JSON.stringify(data);\n  const timestamp = String(Math.floor(Date.now() / 1000));\n  const signature = createHmac('sha256', $env.LENDLOOP_INBOUND_SECRET).update(`${timestamp}.${body}`).digest('hex');\n  return { json: { body, timestamp, signature } };\n};\n\nconst { workflow, execution } = $input.first().json;\nconst step = execution?.lastNodeExecuted ?? 'trigger';\nconsole.error(`[workflow failure] ${workflow.name} at \"${step}\", execution ${execution?.id ?? 'none'}`);\n\n// Name and step only: the error text could contain personal data.\nreturn [sign({\n  key: `failure:${workflow.id}:${execution?.id ?? Date.now()}`,\n  kind: 'workflow_failure',\n  outcome: 'failed',\n  detail: `${workflow.name} stopped at \"${step}\" (execution ${execution?.id ?? 'none'})`,\n})];"
+      },
+      "id": "describe-and-sign",
+      "name": "Describe and sign",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CONVEX_SITE_URL }}/automation/events",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-lendloop-timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "x-lendloop-signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "report-to-convex",
+      "name": "Report to Convex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 3000
+    }
+  ],
+  "connections": {
+    "When a workflow fails": {
+      "main": [
+        [
+          {
+            "node": "Describe and sign",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Describe and sign": {
+      "main": [
+        [
+          {
+            "node": "Report to Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all"
+  }
+}

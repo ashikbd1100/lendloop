@@ -1,0 +1,20 @@
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:1.123.111
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678" # this machine only
+    env_file: n8n/.env # secrets live here, never in the workflow files
+    environment:
+      NODE_FUNCTION_ALLOW_BUILTIN: crypto
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      GENERIC_TIMEZONE: ${TIMEZONE:-UTC}
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "168" # hours; run data holds names and emails
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n:/workflows:ro
+volumes:
+  n8n_data:

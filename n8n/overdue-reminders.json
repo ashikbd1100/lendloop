@@ -1,0 +1,202 @@
+{
+  "id": "lendloopOverdue1",
+  "name": "LendLoop: overdue reminders",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * *"
+            }
+          ]
+        }
+      },
+      "id": "every-day-at-09:00",
+      "name": "Every day at 09:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const { createHmac } = require('crypto');\n\n// Signs `${timestamp}.${body}`. Convex checks this before it reads the body.\nconst sign = (data) => {\n  const body = JSON.stringify(data);\n  const timestamp = String(Math.floor(Date.now() / 1000));\n  const signature = createHmac('sha256', $env.LENDLOOP_INBOUND_SECRET).update(`${timestamp}.${body}`).digest('hex');\n  return { json: { body, timestamp, signature } };\n};\n\nreturn [sign({})];"
+      },
+      "id": "sign-request",
+      "name": "Sign request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CONVEX_SITE_URL }}/automation/overdue",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-lendloop-timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "x-lendloop-signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "get-overdue-loans",
+      "name": "Get overdue loans",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Convex only returns loans that have not had a reminder today.\n// Mock delivery: the message is this step's output, visible in the execution.\n// For real delivery, add an Email, Slack or Discord step after this one.\nreturn $input.first().json.loans.map((loan) => {\n  const days = `${loan.daysOverdue} day${loan.daysOverdue === 1 ? '' : 's'}`;\n  return {\n    json: {\n      key: loan.key,\n      loanId: loan.loanId,\n      to: loan.recipient.email,\n      text: `Hi ${loan.recipient.firstName}. The ${loan.toolName} is ${days} overdue. Please return it when you can.`,\n    },\n    pairedItem: 0,\n  };\n});"
+      },
+      "id": "mock-reminder",
+      "name": "Mock reminder",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const { createHmac } = require('crypto');\n\n// Signs `${timestamp}.${body}`. Convex checks this before it reads the body.\nconst sign = (data) => {\n  const body = JSON.stringify(data);\n  const timestamp = String(Math.floor(Date.now() / 1000));\n  const signature = createHmac('sha256', $env.LENDLOOP_INBOUND_SECRET).update(`${timestamp}.${body}`).digest('hex');\n  return { json: { body, timestamp, signature } };\n};\n\nreturn $input.all().map(({ json }, i) => ({\n  ...sign({ key: json.key, loanId: json.loanId, kind: 'overdue_reminder', outcome: 'sent' }),\n  pairedItem: i,\n}));"
+      },
+      "id": "sign-receipt",
+      "name": "Sign receipt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CONVEX_SITE_URL }}/automation/events",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-lendloop-timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "x-lendloop-signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "report-to-convex",
+      "name": "Report to Convex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 3000
+    }
+  ],
+  "connections": {
+    "Every day at 09:00": {
+      "main": [
+        [
+          {
+            "node": "Sign request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign request": {
+      "main": [
+        [
+          {
+            "node": "Get overdue loans",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get overdue loans": {
+      "main": [
+        [
+          {
+            "node": "Mock reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mock reminder": {
+      "main": [
+        [
+          {
+            "node": "Sign receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign receipt": {
+      "main": [
+        [
+          {
+            "node": "Report to Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "errorWorkflow": "lendloopErrors01"
+  }
+}

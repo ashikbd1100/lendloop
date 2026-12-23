@@ -1,26 +1,39 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --font-sans: var(--font-bricolage), system-ui, sans-serif;
+  --color-board: #f3eee3;
+  --color-hole: #d9cfba;
+  --color-card: #fffdf8;
+  --color-ink: #1f2a24;
+  --color-muted: #5b645d;
+  --color-line: #ddd5c4;
+  --color-moss: #22563f;
+  --color-rust: #a63c17;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+/* A workshop pegboard, the place tools hang when nobody has them. */
+body {
+  color: var(--color-ink);
+  background: radial-gradient(var(--color-hole) 2px, transparent 2.5px) 0 0 / 28px 28px var(--color-board);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer components {
+  .btn {
+    @apply min-h-10 cursor-pointer rounded-md bg-moss px-4 py-2 text-sm font-semibold text-white hover:bg-ink disabled:cursor-default disabled:opacity-50;
+  }
+  .btn-quiet {
+    @apply min-h-10 cursor-pointer rounded-md border border-line bg-card px-4 py-2 text-sm font-semibold hover:border-ink disabled:opacity-50;
+  }
+  .card {
+    @apply rounded-lg border border-line bg-card p-4;
+  }
+  .field {
+    @apply mt-1 block min-h-10 w-full rounded-md border border-muted/50 bg-white px-3 py-2 text-base font-normal;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+:focus-visible {
+  outline: 3px solid var(--color-rust);
+  outline-offset: 2px;
 }
