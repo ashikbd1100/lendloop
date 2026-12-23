@@ -1,6 +1,7 @@
 import { SignInButton } from "@clerk/nextjs";
 import { auth } from "@clerk/nextjs/server";
 import { fetchQuery } from "convex/nextjs";
+import { io } from "next/cache";
 import { Suspense } from "react";
 import { api } from "@/convex/_generated/api";
 import { Dashboard } from "@/components/dashboard";
@@ -18,6 +19,7 @@ async function Board() {
   const { userId } = await auth();
   if (userId) return <Dashboard />;
 
+  await io(); // today's date must be read per request, not at build time
   const tools = await fetchQuery(api.tools.listPublic, { today: new Date().toISOString().slice(0, 10) });
   return (
     <main className="mx-auto max-w-4xl px-4 py-12 sm:py-20">

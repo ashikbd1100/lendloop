@@ -38,6 +38,8 @@ You need Node 22, Docker, and a free Clerk account. Convex runs on your machine 
 
 A Convex cloud deployment cannot reach n8n on `localhost`. Use the local backend, or put n8n behind a public HTTPS address.
 
+If the page shows error 431, your browser holds too many `localhost` cookies from other projects. Start the app with `NODE_OPTIONS=--max-http-header-size=65536 npm run dev`.
+
 Checks: `npm test`, `npm run typecheck`, `npm run lint`.
 
 ## How it fits together
